@@ -58,7 +58,7 @@ jobs:
       - name: Setup Gradle Cache
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build Android Unsigned Release APK
+      - name: Build Android Release APK
         env:
           APP_NAME: NexaTalk
           MAIN_APP_IDENTIFIER: com.vantrungit.nexatalk
@@ -66,7 +66,7 @@ jobs:
           BUILD_FOR_RELEASE: 'true'
         run: |
           cd android
-          ./gradlew assembleUnsignedRelease --no-daemon || (sleep 15 && ./gradlew assembleUnsignedRelease --no-daemon)
+          ./gradlew assembleRelease --no-daemon || (sleep 15 && ./gradlew assembleRelease --no-daemon)
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
