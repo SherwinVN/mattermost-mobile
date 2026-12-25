@@ -1,0 +1,148 @@
+name: NexaTalk Mobile Release (Android & iOS)
+
+on:
+  push:
+    branches:
+      - 'nexatalk-release'
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Build Android (APK & AAB)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.node-version'
+          cache: 'npm'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.2'
+          bundler-cache: true
+
+      - name: Install dependencies & Apply NexaTalk Override
+        env:
+          APP_NAME: NexaTalk
+          MAIN_APP_IDENTIFIER: com.vantrungit.nexatalk
+          REPLACE_ASSETS: 'true'
+        run: |
+          npm install --ignore-scripts
+          cp node_modules/@mattermost/compass-icons/font/compass-icons.ttf assets/fonts/
+          cp node_modules/@mattermost/compass-icons/font/compass-icons.ttf android/app/src/main/assets/fonts/
+          npx patch-package
+          node scripts/make_assets.js || true
+          cp -R assets/override/* assets/base/
+
+      - name: Build Android Unsigned Release APK
+        env:
+          APP_NAME: NexaTalk
+          MAIN_APP_IDENTIFIER: com.vantrungit.nexatalk
+          REPLACE_ASSETS: 'true'
+          BUILD_FOR_RELEASE: 'true'
+        run: |
+          cd android
+          ./gradlew assembleUnsignedRelease --no-daemon
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexatalk-mobile-android
+          path: android/app/build/outputs/apk/**/*.apk
+
+  build-ios:
+    name: Build iOS (Unsigned Simulator/Archive)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.node-version'
+          cache: 'npm'
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.2'
+          bundler-cache: true
+
+      - name: Install dependencies & Pods
+        env:
+          APP_NAME: NexaTalk
+          MAIN_APP_IDENTIFIER: com.vantrungit.nexatalk
+          REPLACE_ASSETS: 'true'
+        run: |
+          npm install --ignore-scripts
+          cp node_modules/@mattermost/compass-icons/font/compass-icons.ttf assets/fonts/
+          npx patch-package
+          cp -R assets/override/* assets/base/
+          cd ios && RCT_NEW_ARCH_ENABLED=1 pod install
+
+      - name: Build iOS Unsigned Release
+        run: |
+          cd ios
+          xcodebuild -workspace Mattermost.xcworkspace \
+            -scheme Mattermost \
+            -configuration Release \
+            -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            -derivedDataPath build \
+            build
+
+      - name: Package Unsigned .ipa
+        run: |
+          mkdir -p Payload
+          cp -R ios/build/Build/Products/Release-iphoneos/*.app Payload/
+          zip -r NexaTalk-iOS-unsigned.ipa Payload
+
+      - name: Upload iOS Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexatalk-mobile-ios
+          path: NexaTalk-iOS-unsigned.ipa
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-android, build-ios]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
+          name: NexaTalk Mobile ${{ inputs.release_tag || github.ref_name }}
+          generate_release_notes: true
+          files: |
+            artifacts/nexatalk-mobile-android/**/*.apk
+            artifacts/nexatalk-mobile-ios/**/*.ipa

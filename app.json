@@ -1,8 +1,8 @@
 {
-  "name": "Mattermost",
-  "displayName": "Mattermost",
+  "name": "NexaTalk",
+  "displayName": "NexaTalk",
   "expo": {
-    "scheme": "mattermost",
+    "scheme": "nexatalk",
     "plugins": [
       "expo-router"
     ]
