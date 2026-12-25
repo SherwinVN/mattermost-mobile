@@ -53,6 +53,7 @@ jobs:
           cp node_modules/@mattermost/compass-icons/font/compass-icons.ttf android/app/src/main/assets/fonts/
           npx patch-package
           node scripts/generate-assets.js
+          node scripts/generate-compass-glyph-map.mjs
 
       - name: Setup Gradle Cache
         uses: gradle/actions/setup-gradle@v4
@@ -102,6 +103,7 @@ jobs:
           cp node_modules/@mattermost/compass-icons/font/compass-icons.ttf assets/fonts/
           npx patch-package
           node scripts/generate-assets.js
+          node scripts/generate-compass-glyph-map.mjs
           cd ios && RCT_NEW_ARCH_ENABLED=1 pod install
 
       - name: Build iOS Unsigned Release
