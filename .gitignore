@@ -1,4 +1,4 @@
-assets/override
+# assets/override (tracked on nexatalk-release branch for NexaTalk branding)
 dist
 build-ios
 *.zip
